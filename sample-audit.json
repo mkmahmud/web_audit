@@ -1,0 +1,103 @@
+{
+  "url": "https://example.com",
+  "auditedAt": "2026-06-02T12:34:56.000Z",
+  "seo": {
+    "title": "Example Domain",
+    "metaDescription": "",
+    "metaKeywords": "",
+    "ogTags": {
+      "og:title": "Example Domain"
+    },
+    "twitterTags": {},
+    "canonical": "https://example.com/",
+    "robots": "index,follow",
+    "structuredDataTypes": [],
+    "sitemapLink": ""
+  },
+  "performance": {
+    "lighthouseScore": 62,
+    "lcp": "3.2s",
+    "cls": 0.12,
+    "tbt": "310ms",
+    "fcp": "1.8s",
+    "speedIndex": "3.6s",
+    "tti": "4.5s",
+    "bestPracticesScore": 78,
+    "accessibilityScore": 83,
+    "seoScore": 71,
+    "dataSource": "psi",
+    "warnings": []
+  },
+  "ux": {
+    "ctaCount": 2,
+    "ctaAboveFoldCount": 1,
+    "formsDetected": true,
+    "phoneDetected": true,
+    "addressDetected": true,
+    "liveChatDetected": false,
+    "socialProofDetected": false,
+    "exitIntentDetected": false,
+    "stickyHeaderDetected": true,
+    "cookieBannerDetected": true
+  },
+  "techStack": [
+    { "name": "WordPress", "category": "CMS", "confidence": "high" },
+    { "name": "jQuery", "category": "Framework", "confidence": "medium" }
+  ],
+  "businessSignals": {
+    "businessType": "Local Service",
+    "pricingPage": true,
+    "aboutPage": true,
+    "blogPage": true,
+    "jobsPage": false,
+    "ecommerceSignals": false,
+    "brandQualityScore": 62,
+    "lastUpdatedYear": 2023
+  },
+  "leadScore": {
+    "conversionProbability": 73,
+    "leadTier": "Hot",
+    "icpFitScore": 82,
+    "estimatedProjectValue": "$3,000-$8,000",
+    "urgencyLevel": "High",
+    "painSignals": [
+      "Performance score 62/100 - conversions likely suffering",
+      "Limited social proof - trust gap for new visitors"
+    ],
+    "recommendedService": "Performance Optimization + SEO Audit Package",
+    "outreachAngle": "Focus on lost revenue from slow load times"
+  },
+  "aiReport": {
+    "executiveSummary": "The site shows strong intent but is held back by performance and trust signals. Fixing speed and credibility gaps could unlock more conversions quickly.",
+    "overallHealthGrade": "C",
+    "criticalIssues": [
+      {
+        "issue": "Slow Largest Contentful Paint",
+        "businessImpact": "Visitors abandon before key offers load, reducing conversions.",
+        "fix": "Optimize hero imagery and defer non-critical scripts.",
+        "effortLevel": "Medium",
+        "priorityRank": 1
+      }
+    ],
+    "mediumIssues": [],
+    "quickWins": [],
+    "seoRecommendations": ["Write a compelling meta description"],
+    "performanceRecommendations": ["Compress above-the-fold images"],
+    "uxRecommendations": ["Add trust badges near primary CTA"],
+    "techStackInsights": "WordPress with jQuery suggests a legacy theme with room for modernization.",
+    "fixRoadmap": {
+      "phase1": { "label": "Week 1-2", "tasks": ["Optimize hero assets"] },
+      "phase2": { "label": "Month 1", "tasks": ["Improve SEO metadata"] },
+      "phase3": { "label": "Month 2-3", "tasks": ["Conversion testing"] }
+    },
+    "outreachEmail": {
+      "subject": "Quick wins to lift conversions on example.com",
+      "body": "Hi there - I reviewed your site and spotted a few quick wins that could lift conversions, starting with performance and trust signals..."
+    },
+    "outreachLinkedIn": "Noticed a few speed and trust gaps on your site that are likely costing conversions...",
+    "outreachCallScript": "1) Quick intro 2) Mention performance gap 3) Offer a quick audit walkthrough"
+  },
+  "rawIssues": [
+    { "severity": "critical", "issue": "LCP 3.2s exceeds 2.5s" }
+  ]
+}

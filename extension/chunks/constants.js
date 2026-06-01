@@ -1,0 +1,1 @@
+const e=["buy","get started","contact","book","schedule","free trial","sign up","request a quote","call now"],t=3e5,o={apiKey:"",openAiModel:"gpt-4o",agencyName:"Codexmine",accentColor:"#6366f1",aiAssist:!0,includeLighthouse:!0,autoAudit:!0,pageSpeedApiKey:""},a="https://www.googleapis.com/pagespeedonline/v5/runPagespeed";export{t as C,o as D,a as P,e as a};

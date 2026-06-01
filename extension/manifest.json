@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Web Audit Side Panel",
+  "version": "1.0.0",
+  "description": "Automated website audit with AI analysis and PDF reporting.",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "scripting",
+    "storage",
+    "tabs",
+    "downloads"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Web Audit"
+  },
+  "side_panel": {
+    "default_path": "src/sidepanel/index.html"
+  }
+}

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Audit</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="panel">
+      <header class="panel__header">
+        <div class="site-meta">
+          <img id="site-favicon" class="site-favicon" alt="" />
+          <div>
+            <div id="site-url" class="site-url">No active tab</div>
+            <div id="status" class="status status--loading">Idle</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="run-audit" class="btn btn--primary">Run Full Audit</button>
+          <button id="download-pdf" class="btn" disabled>Download PDF Report</button>
+          <button id="open-settings" class="icon-button" aria-label="Settings">Settings</button>
+        </div>
+      </header>
+
+      <nav class="tabs">
+        <button class="tab is-active" data-tab="overview">Overview</button>
+        <button class="tab" data-tab="issues">Issues &amp; Insights</button>
+        <button class="tab" data-tab="tech">Tech Stack</button>
+        <button class="tab" data-tab="lead">Lead Intelligence</button>
+        <button class="tab" data-tab="outreach">Outreach</button>
+      </nav>
+
+      <section class="tab-panel is-active" id="tab-overview">
+        <div class="overview-grid">
+          <div class="card">
+            <div id="score-gauge"></div>
+            <div id="lead-tier" class="badge">Cold</div>
+          </div>
+          <div class="card">
+            <div class="metric-row">
+              <div>Performance</div>
+              <div id="metric-performance">-</div>
+            </div>
+            <div class="metric-row">
+              <div>SEO</div>
+              <div id="metric-seo">-</div>
+            </div>
+            <div class="metric-row">
+              <div>UX</div>
+              <div id="metric-ux">-</div>
+            </div>
+            <div class="metric-row">
+              <div>Accessibility</div>
+              <div id="metric-accessibility">-</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>AI Executive Summary</h3>
+          <p id="executive-summary" class="muted">Waiting for analysis...</p>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-issues">
+        <div class="card">
+          <h3>Critical Issues</h3>
+          <div id="issues-critical" class="issue-list"></div>
+        </div>
+        <div class="card">
+          <h3>Medium Issues</h3>
+          <div id="issues-medium" class="issue-list"></div>
+        </div>
+        <div class="card">
+          <h3>Quick Wins</h3>
+          <div id="issues-quick" class="issue-list"></div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-tech">
+        <div class="card">
+          <h3>Detected Stack</h3>
+          <div id="tech-stack" class="badge-list"></div>
+        </div>
+        <div class="card">
+          <h3>Stack Insights</h3>
+          <p id="tech-insights" class="muted">-</p>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-lead">
+        <div class="card" id="lead-card"></div>
+        <div class="card">
+          <h3>Pain Signals</h3>
+          <ul id="pain-signals" class="bullets"></ul>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-outreach">
+        <div class="card">
+          <h3>Email</h3>
+          <input id="email-subject" class="input" placeholder="Subject" />
+          <textarea id="email-body" class="textarea" rows="7"></textarea>
+          <button class="btn" data-copy="email">Copy Email</button>
+        </div>
+        <div class="card">
+          <h3>LinkedIn DM</h3>
+          <textarea id="linkedin-body" class="textarea" rows="5"></textarea>
+          <button class="btn" data-copy="linkedin">Copy LinkedIn</button>
+        </div>
+        <div class="card">
+          <h3>Cold Call Script</h3>
+          <textarea id="call-script" class="textarea" rows="5"></textarea>
+          <button class="btn" data-copy="call">Copy Script</button>
+        </div>
+      </section>
+
+      <footer class="panel__footer">
+        <span id="powered-by">Powered by Codexmine</span>
+        <span id="audit-timestamp">Not audited yet</span>
+      </footer>
+    </div>
+
+    <div id="settings-panel" class="settings hidden">
+      <div class="settings__content">
+        <h2>Settings</h2>
+        <label>
+          OpenAI API Key
+          <input id="settings-api-key" class="input" type="password" placeholder="sk-..." />
+        </label>
+        <label>
+          PageSpeed API Key (optional)
+          <input id="settings-psi-key" class="input" type="password" placeholder="" />
+        </label>
+        <label>
+          Agency Name
+          <input id="settings-agency" class="input" />
+        </label>
+        <label>
+          Accent Color
+          <input id="settings-accent" class="input" placeholder="#6366f1" />
+        </label>
+        <label>
+          OpenAI Model
+          <select id="settings-model" class="input">
+            <option value="gpt-4o">gpt-4o</option>
+            <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+          </select>
+        </label>
+        <label class="toggle">
+          <input id="settings-ai-assist" type="checkbox" /> AI Assist (use OpenAI)
+        </label>
+        <label class="toggle">
+          <input id="settings-lighthouse" type="checkbox" /> Include Lighthouse (PSI)
+        </label>
+        <label class="toggle">
+          <input id="settings-auto" type="checkbox" /> Auto-audit on panel open
+        </label>
+        <div class="settings__actions">
+          <button id="settings-clear" class="btn">Clear Cache</button>
+          <button id="settings-save" class="btn btn--primary">Save Settings</button>
+          <button id="settings-close" class="btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./sidepanel.ts"></script>
+  </body>
+</html>
