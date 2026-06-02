@@ -25,15 +25,13 @@ export const renderIssuesList = (
     containerMedium: HTMLElement,
     containerQuick: HTMLElement
 ): void => {
-    const critical = aiReport?.criticalIssues?.length
-        ? aiReport.criticalIssues
-        : rawIssues.filter((item) => item.severity === "critical");
-    const medium = aiReport?.mediumIssues?.length
-        ? aiReport.mediumIssues
-        : rawIssues.filter((item) => item.severity === "medium");
-    const quick = aiReport?.quickWins?.length
-        ? aiReport.quickWins
-        : rawIssues.filter((item) => item.severity === "quick-win");
+    const rawCritical = rawIssues.filter((item) => item.severity === "critical");
+    const rawMedium = rawIssues.filter((item) => item.severity === "medium");
+    const rawQuick = rawIssues.filter((item) => item.severity === "quick-win");
+
+    const critical = rawCritical.length ? rawCritical : aiReport?.criticalIssues || [];
+    const medium = rawMedium.length ? rawMedium : aiReport?.mediumIssues || [];
+    const quick = rawQuick.length ? rawQuick : aiReport?.quickWins || [];
 
     containerCritical.innerHTML = renderIssues(critical);
     containerMedium.innerHTML = renderIssues(medium);

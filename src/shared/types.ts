@@ -1,5 +1,16 @@
 export type Severity = "critical" | "medium" | "quick-win";
 
+export interface SocialLink {
+    platform: string;
+    url: string;
+}
+
+export interface SiteBranding {
+    name: string;
+    logoUrl: string;
+    socialLinks: SocialLink[];
+}
+
 export interface SEOData {
     title: string;
     metaDescription: string;
@@ -147,6 +158,7 @@ export interface AIReportOutput {
 export interface AuditReport {
     url: string;
     auditedAt: string;
+    siteBrand?: SiteBranding;
     seo: SEOData;
     content: ContentStructure;
     media: MediaAssets;
@@ -162,6 +174,7 @@ export interface AuditReport {
 }
 
 export interface ExtractedData {
+    siteBrand: SiteBranding;
     seo: SEOData;
     content: ContentStructure;
     media: MediaAssets;

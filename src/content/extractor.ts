@@ -39,6 +39,65 @@ const getStructuredDataTypes = (): string[] => {
     return Array.from(new Set(types));
 };
 
+const toAbsoluteUrl = (value: string): string => {
+    try {
+        return new URL(value, location.href).toString();
+    } catch {
+        return value;
+    }
+};
+
+const getBrandName = (): string => {
+    return (
+        getProperty("og:site_name") ||
+        getMeta("application-name") ||
+        document.querySelector("meta[name='apple-mobile-web-app-title']")?.getAttribute("content") ||
+        document.querySelector("header img[alt]")?.getAttribute("alt") ||
+        document.title ||
+        location.hostname
+    );
+};
+
+const getLogoUrl = (): string => {
+    const iconLink =
+        document.querySelector("link[rel='icon']") ||
+        document.querySelector("link[rel='shortcut icon']") ||
+        document.querySelector("link[rel='apple-touch-icon']");
+    const iconHref = iconLink?.getAttribute("href") || "";
+    if (iconHref) return toAbsoluteUrl(iconHref);
+    const logoImg = document.querySelector("img[alt*='logo'], img[src*='logo']") as HTMLImageElement | null;
+    if (logoImg?.src) return toAbsoluteUrl(logoImg.src);
+    return "";
+};
+
+const extractSocialLinks = (): Array<{ platform: string; url: string }> => {
+    const SOCIAL_MAP: Array<[string, RegExp]> = [
+        ["LinkedIn", /linkedin\.com/i],
+        ["X", /x\.com|twitter\.com/i],
+        ["Facebook", /facebook\.com/i],
+        ["Instagram", /instagram\.com/i],
+        ["YouTube", /youtube\.com|youtu\.be/i],
+        ["TikTok", /tiktok\.com/i],
+        ["Pinterest", /pinterest\.com/i],
+        ["GitHub", /github\.com/i]
+    ];
+
+    return Array.from(document.querySelectorAll("a"))
+        .map((link) => link.getAttribute("href") || "")
+        .filter((href) => href.startsWith("http"))
+        .map((href) => {
+            const match = SOCIAL_MAP.find(([, pattern]) => pattern.test(href));
+            return match ? { platform: match[0], url: toAbsoluteUrl(href) } : null;
+        })
+        .filter((item): item is { platform: string; url: string } => !!item)
+        .reduce((acc: Array<{ platform: string; url: string }>, item) => {
+            if (!acc.find((existing) => existing.platform === item.platform && existing.url === item.url)) {
+                acc.push(item);
+            }
+            return acc;
+        }, []);
+};
+
 const estimateReadingLevel = (text: string): string => {
     const sentences = text.split(/[.!?]+/).filter(Boolean).length || 1;
     const words = text.split(/\s+/).filter(Boolean);
@@ -153,6 +212,11 @@ const extractMobile = (): MobileTechnical => {
 };
 
 export const extractAllData = (): ExtractedData => {
+    const siteBrand = {
+        name: getBrandName(),
+        logoUrl: getLogoUrl(),
+        socialLinks: extractSocialLinks()
+    };
     const seo = extractSEO();
     const content = extractContent();
     const media = extractMedia();
@@ -179,6 +243,7 @@ export const extractAllData = (): ExtractedData => {
     }
 
     return {
+        siteBrand,
         seo,
         content,
         media,

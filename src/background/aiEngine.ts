@@ -15,6 +15,10 @@ export const buildAiPayload = (
 ): Record<string, unknown> => {
     return {
         url,
+        brand: {
+            name: extracted.siteBrand.name,
+            socialLinks: extracted.siteBrand.socialLinks.map((item) => item.url)
+        },
         businessType: extracted.businessSignals.businessType,
         performance: {
             lighthouseScore: performance.lighthouseScore ?? 0,

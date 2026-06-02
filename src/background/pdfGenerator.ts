@@ -3,10 +3,11 @@ import autoTable from "jspdf-autotable";
 import type { AuditReport, Settings } from "@shared/types";
 import { hostFromUrl } from "@shared/utils";
 
-export const generatePdf = (report: AuditReport, settings: Settings): string => {
+export const generatePdf = (report: AuditReport, settings: Settings, logoDataUrl?: string): string => {
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const accent = settings.accentColor || "#6366f1";
     const agency = settings.agencyName || "Your Agency";
+    const siteBrand = report.siteBrand || { name: hostFromUrl(report.url), logoUrl: "", socialLinks: [] };
     let page = 1;
 
     const hexToRgb = (hex: string): [number, number, number] => {
@@ -81,10 +82,18 @@ export const generatePdf = (report: AuditReport, settings: Settings): string => 
     doc.rect(0, 0, 210, 297, "F");
     doc.setFillColor(accentRgb[0], accentRgb[1], accentRgb[2]);
     doc.rect(0, 0, 210, 20, "F");
+    if (logoDataUrl) {
+        try {
+            doc.addImage(logoDataUrl, "PNG", 20, 5, 10, 10);
+        } catch {
+            // Ignore logo rendering failures.
+        }
+    }
     doc.setTextColor(255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
-    doc.text(agency.toUpperCase(), 20, 13);
+    doc.text(agency.toUpperCase(), 34, 13);
+    doc.text(siteBrand.name || hostFromUrl(report.url), 190, 13, { align: "right" });
     doc.setTextColor(40);
     drawCoverPattern();
     doc.setFont("helvetica", "bold");
@@ -95,8 +104,19 @@ export const generatePdf = (report: AuditReport, settings: Settings): string => 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(12);
     doc.setTextColor(70);
-    doc.text(report.url, 120, 158, { maxWidth: 70 });
+    doc.text(siteBrand.name || report.url, 120, 158, { maxWidth: 70 });
+    doc.setFontSize(10);
+    doc.text(report.url, 120, 166, { maxWidth: 70 });
     doc.text(`Audit date: ${new Date(report.auditedAt).toLocaleDateString()}`, 120, 170);
+    if (siteBrand.socialLinks.length) {
+        doc.setFontSize(9);
+        doc.setTextColor(90);
+        doc.text("Social", 120, 178);
+        const socialList = siteBrand.socialLinks
+            .slice(0, 4)
+            .map((item) => `${item.platform}: ${item.url}`);
+        doc.text(socialList, 120, 184, { maxWidth: 70 });
+    }
     doc.setFont("helvetica", "bold");
     doc.setFontSize(50);
     doc.setTextColor(40);
@@ -128,32 +148,47 @@ export const generatePdf = (report: AuditReport, settings: Settings): string => 
     doc.text(`Lead Conversion Probability: ${report.leadScore.conversionProbability}%`, 20, summaryStart);
     doc.text(`Lead Tier: ${report.leadScore.leadTier}`, 20, summaryStart + 8);
     doc.text(`Estimated Project Value: ${report.leadScore.estimatedProjectValue}`, 20, summaryStart + 16);
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
-    doc.text(report.aiReport?.executiveSummary || "AI analysis unavailable.", 20, summaryStart + 28, {
-        maxWidth: 170
-    });
+    doc.text("Exclusive Summary", 20, summaryStart + 30);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    const summaryLines = doc.splitTextToSize(report.aiReport?.executiveSummary || "AI analysis unavailable.", 170);
+    doc.text(summaryLines, 20, summaryStart + 38);
     addFooter();
 
     nextPage();
     addSectionTitle("Issues and Insights", 20);
-    const critical = report.aiReport?.criticalIssues || [];
-    const medium = report.aiReport?.mediumIssues || [];
-    const quick = report.aiReport?.quickWins || [];
     const raw = report.rawIssues || [];
-    const issueRows = critical.length || medium.length || quick.length
-        ? [
-            ...critical.map((item) => ["Critical", item.issue, item.fix || "-"]),
-            ...medium.map((item) => ["Medium", item.issue, item.fix || "-"]),
-            ...quick.map((item) => ["Quick", item.issue, item.fix || "-"])
-        ]
-        : raw.map((item) => [item.severity, item.issue, item.fix || "-"]);
+    const issueRows = raw.length
+        ? raw.map((item) => {
+            const label = item.severity === "quick-win"
+                ? "Quick Win"
+                : item.severity === "critical"
+                    ? "Critical"
+                    : "Medium";
+            return [label, item.issue, item.fix || "-"];
+        })
+        : [["-", "No issues detected", "-"]];
     autoTable(doc, {
         startY: 28,
         head: [["Severity", "Issue", "Fix"]],
         body: issueRows.length ? issueRows : [["-", "No issues detected", "-"]],
         theme: "striped",
         styles: { fontSize: 11, cellPadding: 3 },
-        headStyles: { fillColor: accentRgb, textColor: 255, fontStyle: "bold" }
+        headStyles: { fillColor: accentRgb, textColor: 255, fontStyle: "bold" },
+        didParseCell: (data) => {
+            if (data.section !== "body") return;
+            const severity = (data.row.raw?.[0] || "").toString();
+            const isCritical = severity === "Critical";
+            const isMedium = severity === "Medium";
+            const isQuick = severity === "Quick Win";
+            if (isCritical || isMedium || isQuick) {
+                const color = isCritical ? [239, 68, 68] : isMedium ? [245, 158, 11] : accentRgb;
+                data.cell.styles.fillColor = color;
+                data.cell.styles.textColor = isMedium ? 20 : 255;
+            }
+        }
     });
     const insightY = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 8 : 80;
     doc.setFont("helvetica", "bold");

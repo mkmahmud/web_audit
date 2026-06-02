@@ -30,6 +30,25 @@ const sendError = (tabId: number, error: string): void => {
 
 const cacheKey = (tabId: number, url: string): string => `audit:${tabId}:${url}`;
 
+const fetchImageDataUrl = async (url: string): Promise<string | null> => {
+    if (!url) return null;
+    try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        const contentType = response.headers.get("content-type") || "image/png";
+        const buffer = await response.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        bytes.forEach((byte) => {
+            binary += String.fromCharCode(byte);
+        });
+        const base64 = btoa(binary);
+        return `data:${contentType};base64,${base64}`;
+    } catch {
+        return null;
+    }
+};
+
 const getCachedReport = async (tabId: number, url: string): Promise<AuditReport | null> => {
     const key = cacheKey(tabId, url);
     const stored = await chrome.storage.session.get(key);
@@ -57,6 +76,13 @@ const extractData = async (tabId: number): Promise<ExtractedData> => {
         world: "ISOLATED",
         func: () => {
             try {
+                const toAbsoluteUrl = (value: string): string => {
+                    try {
+                        return new URL(value, location.href).toString();
+                    } catch {
+                        return value;
+                    }
+                };
                 const CTA_KEYWORDS = [
                     "buy",
                     "get started",
@@ -130,6 +156,62 @@ const extractData = async (tabId: number): Promise<ExtractedData> => {
                     robots: getMeta("robots"),
                     structuredDataTypes: getStructuredDataTypes(),
                     sitemapLink: document.querySelector("link[rel='sitemap']")?.getAttribute("href") || ""
+                };
+
+                const getBrandName = (): string => {
+                    return (
+                        getProperty("og:site_name") ||
+                        getMeta("application-name") ||
+                        document
+                            .querySelector("meta[name='apple-mobile-web-app-title']")
+                            ?.getAttribute("content") ||
+                        document.querySelector("header img[alt]")?.getAttribute("alt") ||
+                        document.title ||
+                        location.hostname
+                    );
+                };
+
+                const getLogoUrl = (): string => {
+                    const iconLink =
+                        document.querySelector("link[rel='icon']") ||
+                        document.querySelector("link[rel='shortcut icon']") ||
+                        document.querySelector("link[rel='apple-touch-icon']");
+                    const iconHref = iconLink?.getAttribute("href") || "";
+                    if (iconHref) return toAbsoluteUrl(iconHref);
+                    const logoImg = document.querySelector("img[alt*='logo'], img[src*='logo']") as HTMLImageElement | null;
+                    if (logoImg?.src) return toAbsoluteUrl(logoImg.src);
+                    return "";
+                };
+
+                const SOCIAL_MAP: Array<[string, RegExp]> = [
+                    ["LinkedIn", /linkedin\.com/i],
+                    ["X", /x\.com|twitter\.com/i],
+                    ["Facebook", /facebook\.com/i],
+                    ["Instagram", /instagram\.com/i],
+                    ["YouTube", /youtube\.com|youtu\.be/i],
+                    ["TikTok", /tiktok\.com/i],
+                    ["Pinterest", /pinterest\.com/i],
+                    ["GitHub", /github\.com/i]
+                ];
+                const socialLinks = Array.from(document.querySelectorAll("a"))
+                    .map((link) => link.getAttribute("href") || "")
+                    .filter((href) => href.startsWith("http"))
+                    .map((href) => {
+                        const match = SOCIAL_MAP.find(([, pattern]) => pattern.test(href));
+                        return match ? { platform: match[0], url: toAbsoluteUrl(href) } : null;
+                    })
+                    .filter((item): item is { platform: string; url: string } => !!item)
+                    .reduce((acc: Array<{ platform: string; url: string }>, item) => {
+                        if (!acc.find((existing) => existing.platform === item.platform && existing.url === item.url)) {
+                            acc.push(item);
+                        }
+                        return acc;
+                    }, []);
+
+                const siteBrand = {
+                    name: getBrandName(),
+                    logoUrl: getLogoUrl(),
+                    socialLinks
                 };
 
                 const headings: Record<string, number> = {};
@@ -311,6 +393,7 @@ const extractData = async (tabId: number): Promise<ExtractedData> => {
                 return {
                     ok: true,
                     data: {
+                        siteBrand,
                         seo,
                         content,
                         media,
@@ -438,6 +521,57 @@ const buildDerivedIssues = (extracted: ExtractedData, performance: PerformanceDa
     return issues;
 };
 
+const computeHealthGrade = (performance: PerformanceData): string => {
+    const scores = [
+        performance.lighthouseScore,
+        performance.seoScore,
+        performance.accessibilityScore,
+        performance.bestPracticesScore
+    ].filter((value): value is number => typeof value === "number" && !Number.isNaN(value));
+
+    if (!scores.length) return "N/A";
+    const average = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+    if (average >= 90) return "A";
+    if (average >= 80) return "B";
+    if (average >= 70) return "C";
+    if (average >= 60) return "D";
+    return "F";
+};
+
+const buildDynamicRoadmap = (issues: Issue[], leadTier: string): AIReportOutput["fixRoadmap"] => {
+    const criticalFixes = issues
+        .filter((item) => item.severity === "critical")
+        .map((item) => item.fix || item.issue)
+        .slice(0, 3);
+    const mediumFixes = issues
+        .filter((item) => item.severity === "medium")
+        .map((item) => item.fix || item.issue)
+        .slice(0, 3);
+    const quickFixes = issues
+        .filter((item) => item.severity === "quick-win")
+        .map((item) => item.fix || item.issue)
+        .slice(0, 3);
+
+    const phase1Tasks = criticalFixes.length
+        ? criticalFixes
+        : quickFixes.length
+            ? quickFixes
+            : ["Audit primary conversion paths", "Confirm top landing page KPIs"];
+    const phase2Tasks = mediumFixes.length
+        ? mediumFixes
+        : ["Improve metadata coverage", "Strengthen above-the-fold CTA clarity"];
+    const phase3Tasks = [
+        leadTier === "Hot" ? "Launch conversion experiments" : "Run content gap analysis",
+        "Monitor Lighthouse and UX improvements monthly"
+    ];
+
+    return {
+        phase1: { label: "Week 1-2", tasks: phase1Tasks },
+        phase2: { label: "Month 1", tasks: phase2Tasks },
+        phase3: { label: "Month 2-3", tasks: phase3Tasks }
+    };
+};
+
 const buildFallbackAiReport = (report: AuditReport): AIReportOutput => {
     const mapIssue = (issue: { issue: string; fix?: string }, rank: number) => ({
         issue: issue.issue,
@@ -463,12 +597,22 @@ const buildFallbackAiReport = (report: AuditReport): AIReportOutput => {
             }
         ];
 
+    const topIssues = [...critical, ...medium, ...quick].slice(0, 2).map((item) => item.issue);
+    const executiveSummary =
+        report.leadScore.leadTier === "Hot"
+            ? `High-intent signals are present, but ${topIssues.join(" and ") || "conversion friction"} is slowing results.`
+            : `Visibility and conversion can improve by addressing ${topIssues.join(" and ") || "core UX and SEO gaps"}.`;
+
+    const brandName = report.siteBrand?.name || report.url;
+    const outreachSubject = `Quick wins for ${brandName}`;
+    const outreachBody =
+        `Hi there, I reviewed ${report.url} and found a few priority upgrades for ${brandName || "your site"}. ` +
+        `${report.leadScore.painSignals[0] || "We can lift conversions with targeted speed and UX improvements."} ` +
+        `If helpful, I can share a short plan with the highest ROI fixes.`;
+
     return {
-        executiveSummary:
-            report.leadScore.leadTier === "Hot"
-                ? "The site has strong buying intent signals but gaps still limit conversion efficiency."
-                : "The site is stable but has clear opportunities to improve conversions and visibility.",
-        overallHealthGrade: report.performance.lighthouseScore && report.performance.lighthouseScore >= 80 ? "B" : "C",
+        executiveSummary,
+        overallHealthGrade: computeHealthGrade(report.performance),
         criticalIssues: critical,
         mediumIssues: medium,
         quickWins,
@@ -487,22 +631,15 @@ const buildFallbackAiReport = (report: AuditReport): AIReportOutput => {
         techStackInsights: report.techStack.length
             ? `Detected ${report.techStack.map((item) => item.name).join(", ")}.`
             : "No stack detected from the page HTML.",
-        fixRoadmap: {
-            phase1: { label: "Week 1-2", tasks: ["Fix critical SEO or UX issues", "Optimize hero assets"] },
-            phase2: { label: "Month 1", tasks: ["Improve structured data", "Refine conversion flows"] },
-            phase3: { label: "Month 2-3", tasks: ["Run A/B tests", "Expand content marketing"] }
-        },
+        fixRoadmap: buildDynamicRoadmap(report.rawIssues, report.leadScore.leadTier),
         outreachEmail: {
-            subject: `Quick wins for ${report.url}`,
-            body:
-                `Hi there, I reviewed ${report.url} and noticed a few opportunities to improve conversions. ` +
-                `${report.leadScore.painSignals[0] || "We can unlock more leads with targeted performance and UX improvements."} ` +
-                "If you want, I can share a short action plan with the highest ROI fixes first."
+            subject: outreachSubject,
+            body: outreachBody
         },
         outreachLinkedIn:
-            `Noticed a few quick wins on ${report.url} that could lift conversions. Happy to share a short action plan if helpful.`,
+            `Noticed a few quick wins on ${report.url} that could lift conversions for ${brandName || "your site"}. Happy to share a short plan if helpful.`,
         outreachCallScript:
-            "1) Quick intro and reason for calling 2) Mention a key improvement opportunity 3) Offer a brief walkthrough of fixes"
+            `1) Quick intro and reason for calling 2) Mention ${topIssues[0] || "a key improvement"} 3) Offer a brief walkthrough of fixes`
     };
 };
 
@@ -560,9 +697,10 @@ const buildReport = async (tabId: number, url: string, force: boolean): Promise<
         ).catch(() => null)
         : null;
 
-    const report: AuditReport = {
+    const report = {
         url,
         auditedAt: nowIso(),
+        siteBrand: extracted.siteBrand || { name: hostFromUrl(url), logoUrl: "", socialLinks: [] },
         seo: extracted.seo,
         content: extracted.content,
         media: extracted.media,
@@ -575,7 +713,7 @@ const buildReport = async (tabId: number, url: string, force: boolean): Promise<
         aiReport: aiReport || null,
         rawIssues,
         warnings: []
-    };
+    } as AuditReport;
 
     if (!report.aiReport) {
         report.aiReport = buildFallbackAiReport(report);
@@ -584,6 +722,24 @@ const buildReport = async (tabId: number, url: string, force: boolean): Promise<
                 ? "AI analysis unavailable - showing fallback report"
                 : "AI assist disabled - showing fallback report"
         );
+    }
+
+    if (!report.aiReport?.overallHealthGrade || report.aiReport.overallHealthGrade === "N/A") {
+        report.aiReport!.overallHealthGrade = computeHealthGrade(report.performance);
+    }
+
+    if (!report.aiReport?.executiveSummary) {
+        report.aiReport!.executiveSummary = buildFallbackAiReport(report).executiveSummary;
+    }
+
+    if (!report.aiReport?.fixRoadmap?.phase1?.tasks?.length) {
+        report.aiReport!.fixRoadmap = buildDynamicRoadmap(report.rawIssues, report.leadScore.leadTier);
+    }
+    if (!report.aiReport?.outreachEmail?.subject || !report.aiReport?.outreachEmail?.body) {
+        const fallback = buildFallbackAiReport(report);
+        report.aiReport!.outreachEmail = fallback.outreachEmail;
+        report.aiReport!.outreachLinkedIn = fallback.outreachLinkedIn;
+        report.aiReport!.outreachCallScript = fallback.outreachCallScript;
     }
 
     await setCachedReport(tabId, url, report);
@@ -603,7 +759,8 @@ chrome.runtime.onMessage.addListener((message: StartAuditMessage | DownloadPdfMe
     if (message?.type === "DOWNLOAD_PDF") {
         void (async () => {
             const settings = await getSettings();
-            const uri = generatePdf(message.report, { ...DEFAULT_SETTINGS, ...settings });
+            const logoDataUrl = await fetchImageDataUrl(message.report.siteBrand?.logoUrl || "");
+            const uri = generatePdf(message.report, { ...DEFAULT_SETTINGS, ...settings }, logoDataUrl || undefined);
             await chrome.downloads.download({
                 url: uri,
                 filename: getPdfFilename(message.report.url),
